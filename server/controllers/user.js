@@ -2,6 +2,7 @@ import User from '../models/user.js'
 import Lead from '../models/lead.js'
 import { createError } from '../utils/error.js'
 import bcrypt from 'bcryptjs'
+import validator from 'validator'
 
 
 export const getUsers = async (req, res, next) => {
@@ -129,6 +130,38 @@ export const createEmployee = async (req, res, next) => {
 
         const result = await User.create({ ...req.body, password: hashedPassword, role: 'employee' })
         res.status(200).json({ result, message: 'employee created seccessfully', success: true })
+
+    } catch (err) {
+        next(createError(500, err.message))
+    }
+}
+
+export const updateUser = async (req, res, next) => {
+    try {
+        const { userId } = req.params
+        const { firstName, lastName, username, phone, email, city, CNIC } = req.body
+
+        const findedUser = await User.findById(userId)
+        if (!findedUser) return next(createError(401, 'User not exist'))
+
+        if (username && username !== findedUser.username) {
+            const existingUsername = await User.findOne({ username })
+            if (existingUsername) return next(createError(400, 'Username already exist'))
+        }
+
+        if (email && email !== findedUser.email) {
+            if (!validator.isEmail(email)) return next(createError(400, 'Invalid email address'))
+            const existingEmail = await User.findOne({ email })
+            if (existingEmail) return next(createError(400, 'Email already exist'))
+        }
+
+        const updateData = { firstName, lastName, username, phone, email, city, CNIC }
+        Object.keys(updateData).forEach((key) => {
+            if (updateData[key] === undefined) delete updateData[key]
+        })
+
+        const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true })
+        res.status(200).json({ result: updatedUser, message: 'User updated successfully', success: true })
 
     } catch (err) {
         next(createError(500, err.message))
